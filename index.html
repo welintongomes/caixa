@@ -20,7 +20,7 @@ h3{margin:0 0 10px;font:700 17px Georgia,serif}
 label{display:block;font-size:13px;color:var(--mu);margin-bottom:8px}
 input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--br);border-radius:8px;padding:10px;margin-top:3px}
 button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:11px 14px;cursor:pointer;background:var(--br);color:var(--tx)}
-.b1{background:var(--ac);color:var(--on)}.bd{background:transparent;color:var(--rd);border:1px solid var(--rd)}.sm{padding:6px 10px;font-size:13px}
+a.sm{display:inline-block;border-radius:8px;background:var(--br);color:var(--tx);text-decoration:none;font-weight:700}.b1{background:var(--ac);color:var(--on)}.bd{background:transparent;color:var(--rd);border:1px solid var(--rd)}.sm{padding:6px 10px;font-size:13px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .k{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:10px}.k small{color:var(--mu);display:block;font-size:12px}.k b{font-size:19px}
 .pos{color:var(--ac)}.neg{color:var(--rd)}.mu{color:var(--mu);font-size:13px}
@@ -38,7 +38,7 @@ nav button{flex:1;background:none;border-radius:0;padding:9px 2px;font-size:11px
 <main><h1>Caixa de Rua</h1><div id="v"></div></main>
 <nav id="nv"></nav><div id="sh"></div><div id="t"></div>
 <script>
-const S=['products','sales','buys','costs','cfg'],D={};let db,mem=null,tab='home',per='7',cart=[],nid=1;
+const S=['products','sales','buys','costs','cfg','clients'],D={};let db,mem=null,tab='home',per='7',cart=[],nid=1;
 const $=s=>document.querySelector(s),g=id=>document.getElementById(id);
 const R=v=>(+v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const N=v=>parseFloat(String(v).replace(',','.'))||0,gv=id=>N(g(id).value);
@@ -51,7 +51,7 @@ function sheet(h){$('#sh').innerHTML=`<div class="ov" onclick="if(event.target==
 function closeS(){$('#sh').innerHTML=''}
 function ask(m,f){window._f=f;sheet(`<p>${m}</p><div class="row"><button onclick="closeS()">Cancelar</button><button class="bd" onclick="closeS();_f()">Confirmar</button></div>`)}
 /* ---------- banco de dados ---------- */
-function openDB(){return new Promise(res=>{try{const r=indexedDB.open('caixa-de-rua',1);r.onupgradeneeded=()=>S.forEach(s=>r.result.createObjectStore(s,{keyPath:'id',autoIncrement:true}));r.onsuccess=()=>{db=r.result;res()};r.onerror=r.onblocked=()=>{fb();res()}}catch(e){fb();res()}})}
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('caixa-de-rua',2);r.onupgradeneeded=()=>S.forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:'id',autoIncrement:true})});r.onsuccess=()=>{db=r.result;res()};r.onerror=r.onblocked=()=>{fb();res()}}catch(e){fb();res()}})}
 function fb(){mem={};S.forEach(s=>mem[s]=[]);setTimeout(()=>toast('Sem armazenamento: dados só nesta sessão'),500)}
 const tx=(s,m,f)=>new Promise((res,rej)=>{const t=db.transaction(s,m),rq=f(t.objectStore(s));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)});
 const all=s=>mem?Promise.resolve(mem[s].slice()):tx(s,'readonly',o=>o.getAll());
@@ -68,7 +68,7 @@ const inR=d=>{if(per=='all')return true;return d>=new Date(off()-(per=='0'?0:+pe
 const V={};
 V.home=()=>{const s=D.sales.filter(x=>inR(x.d)),c=D.costs.filter(x=>inR(x.d));
 const rev=sum(s,'total'),cmv=sum(s,'cost'),gp=rev-cmv,gs=sum(c,'value'),net=gp-gs;
-const rec=sum(D.sales.filter(x=>!x.paid),'total'),est=D.products.reduce((a,p)=>a+Math.max(0,p.stock)*p.cost,0);
+const rec=D.sales.filter(x=>!x.paid).reduce((t,x)=>t+rem(x),0),est=D.products.reduce((a,p)=>a+Math.max(0,p.stock)*p.cost,0);
 const low=D.products.filter(p=>p.stock<=p.min);const tp={};s.forEach(x=>x.items.forEach(i=>{const t=tp[i.name]=tp[i.name]||{q:0,l:0};t.q+=i.qty;t.l+=(i.price-i.cost)*i.qty}));
 const top=Object.entries(tp).sort((a,b)=>b[1].l-a[1].l).slice(0,5);
 return `<select onchange="per=this.value;render()">${[['0','Hoje'],['7','Últimos 7 dias'],['30','Últimos 30 dias'],['all','Tudo']].map(([v,n])=>`<option value="${v}" ${v==per?'selected':''}>${n}</option>`).join('')}</select><br><br>
@@ -82,8 +82,15 @@ ${fiadoCard()}${top.length?`<div class="card"><h3>Mais lucrativos</h3>${top.map(
 <div class="card"><h3>📄 Relatório mensal (TXT)</h3><label>Mês<input id="rm" type="month" value="${today().slice(0,7)}"></label><div class="row"><button onclick="repView()">Ver na tela</button><button class="b1" onclick="repGo()">Baixar TXT</button></div></div>
 <div class="card"><h3>Backup</h3><p class="mu">Para muitos dados use “Salvar arquivo”. O texto copiado serve para backups pequenos.</p><textarea id="bk" rows="2"></textarea><div class="row"><button class="b1" onclick="bkFile()">Salvar arquivo</button><button onclick="exp()">Copiar texto</button></div><div class="row"><button onclick="imp()">Importar texto</button><label style="margin:0">Importar arquivo<input type="file" accept=".json,.txt" onchange="impFile(this)"></label></div></div>`};
 const sum=(a,k)=>a.reduce((t,x)=>t+(+x[k]||0),0);
-let cuv='',DL=null;try{claude.use('downloads').then(d=>DL=d).catch(()=>{})}catch(e){}
-const fiadoCard=()=>{const u=D.sales.filter(x=>!x.paid);if(!u.length)return'';return `<div class="card" style="border-color:var(--yl)"><h3>💰 Fiado a cobrar · ${R(sum(u,'total'))}</h3>${u.slice().sort((a,b)=>a.ts-b.ts).map(x=>`<div class="li"><div><b>${esc(x.cust||'Sem nome')}</b> ${R(x.total)}<br><small class="mu">${fd(x.d)} (há ${Math.floor((Date.now()-x.ts)/864e5)} d) · ${x.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</small></div><div><button class="sm b1" onclick="payS(${x.id})">Recebi</button> <button class="sm bd" onclick="ask('Apagar esta venda? O estoque volta.',()=>delS(${x.id}))">✕</button></div></div>`).join('')}</div>`};
+let cuv='',DL=null,dscs='',payv='Dinheiro';
+const rem=x=>x.total-(x.pa||0);
+const disc=()=>{const v=String(dscs).trim();return v.endsWith('%')?cartTotal()*N(v)/100:N(v)},tot=()=>Math.max(0,cartTotal()-disc());
+function wa(x){const c=D.clients.find(k=>k.id==x.cid),ph=((c&&c.phone)||'').replace(/\D/g,''),n=ph&&ph.length<=11?'55'+ph:ph;const m='Olá'+(x.cust?' '+x.cust:'')+'! Passando para lembrar do valor de '+R(rem(x)).replace(/\u00a0/g,' ')+' da compra de '+fd(x.d)+' ('+x.items.map(i=>i.qty+'x '+i.name).join(', ')+'). Pode me pagar quando puder? Obrigado!';return 'https://wa.me/'+n+'?text='+encodeURIComponent(m)}
+function cForm(id){const c=D.clients.find(x=>x.id==id)||{name:'',phone:''};sheet(`<h3>${id?'Editar':'Novo'} cliente</h3><label>Nome<input id="cn" value="${esc(c.name)}"></label><label>WhatsApp com DDD<input id="cp" type="tel" inputmode="tel" placeholder="34999998888" value="${esc(c.phone)}"></label><div class="row">${id?`<button class="bd" onclick="ask('Excluir cliente? As vendas antigas mantêm o nome.',()=>delCl(${id}))">Excluir</button>`:'<button onclick="closeS()">Cancelar</button>'}<button class="b1" onclick="saveCl(${id})">Salvar</button></div>`)}
+async function saveCl(id){const n=g('cn').value.trim();if(!n)return toast('Informe o nome');const k=await put('clients',{...(D.clients.find(x=>x.id==id)||{}),name:n,phone:g('cp').value.trim()});cuv=String(k);await load();closeS();drawCart();toast('Cliente salvo')}
+async function delCl(id){await del('clients',id);cuv='';await load();closeS();drawCart()}
+try{claude.use('downloads').then(d=>DL=d).catch(()=>{})}catch(e){}
+const fiadoCard=()=>{const u=D.sales.filter(x=>!x.paid);if(!u.length)return'';return `<div class="card" style="border-color:var(--yl)"><h3>💰 Fiado a cobrar · ${R(u.reduce((t,x)=>t+rem(x),0))}</h3>${u.slice().sort((a,b)=>a.ts-b.ts).map(x=>`<div class="li"><div><b>${esc(x.cust||'Sem nome')}</b> ${R(rem(x))}${x.pa?` <small class="mu">(pago ${R(x.pa)} de ${R(x.total)})</small>`:''}<br><small class="mu">${fd(x.d)} (há ${Math.floor((Date.now()-x.ts)/864e5)} d) · ${x.items.map(i=>i.qty+'× '+esc(i.name)).join(', ')}</small></div><div style="white-space:nowrap"><a class="sm" style="padding:6px 10px;font-size:13px" href="${wa(x)}" target="_blank" rel="noopener">💬</a> <button class="sm b1" onclick="payForm(${x.id})">Recebi</button> <button class="sm bd" onclick="ask('Apagar esta venda? O estoque volta.',()=>delS(${x.id}))">✕</button></div></div>`).join('')}</div>`};
 async function saveFile(name,txt,fb){if(DL){try{await DL.save({filename:name,data:new Blob([txt],{type:'text/plain'})});return}catch(e){if(e&&e.code=='declined')return}}fb()}
 const rmv=()=>g('rm').value||today().slice(0,7);
 function repView(){const t=report(rmv());sheet(`<h3>Relatório ${rmv()}</h3><textarea id="rt" rows="14" style="font:12px monospace">${esc(t)}</textarea><div class="row"><button class="b1" onclick="g('rt').select();try{navigator.clipboard.writeText(g('rt').value)}catch(e){};toast('Copiado')">Copiar</button><button onclick="closeS()">Fechar</button></div>`)}
@@ -92,17 +99,18 @@ function report(m){const s=D.sales.filter(x=>x.d.startsWith(m)),c=D.costs.filter
 const rev=sum(s,'total'),cmv=sum(s,'cost'),gp=rev-cmv,gs=sum(c,'value'),net=gp-gs,pc=(a,z)=>z?(a/z*100).toFixed(1)+'%':'-';
 const L=[],H=t=>L.push('','== '+t+' =='),F=(a,z)=>L.push(a.padEnd(26,'.')+' '+z);
 L.push('CAIXA DE RUA - FECHAMENTO '+m.split('-').reverse().join('/'),'Gerado em '+today().split('-').reverse().join('/'));
-H('RESUMO');F('Vendas realizadas',s.length);F('Faturamento',T(rev));F('Custo das mercadorias',T(cmv));F('Lucro bruto',T(gp)+' ('+pc(gp,rev)+')');F('Gastos (rua/outros)',T(gs));F('LUCRO LIQUIDO',T(net)+' ('+pc(net,rev)+')');F('Fiado a receber (mes)',T(sum(s.filter(x=>!x.paid),'total')));F('Compras no mes',T(b.reduce((t,x)=>t+(x.grand||x.total),0)));
+H('RESUMO');F('Vendas realizadas',s.length);F('Faturamento',T(rev));F('Custo das mercadorias',T(cmv));F('Lucro bruto',T(gp)+' ('+pc(gp,rev)+')');F('Gastos (rua/outros)',T(gs));F('LUCRO LIQUIDO',T(net)+' ('+pc(net,rev)+')');F('Fiado a receber (mes)',T(s.filter(x=>!x.paid).reduce((t,x)=>t+rem(x),0)));F('Compras no mes',T(b.reduce((t,x)=>t+(x.grand||x.total),0)));
 H('POR FORMA DE PAGAMENTO');['Dinheiro','Pix','Cartão','Fiado'].forEach(p=>{const z=s.filter(x=>x.pay==p);if(z.length)F(p+' ('+z.length+')',T(sum(z,'total')))});
 const pr={};s.forEach(x=>x.items.forEach(i=>{const t=pr[i.name]=pr[i.name]||{q:0,r:0,l:0};t.q+=i.qty;t.r+=i.qty*i.price;t.l+=i.qty*(i.price-i.cost)}));
 H('PRODUTOS VENDIDOS');Object.entries(pr).sort((a,z)=>z[1].l-a[1].l).forEach(([n,t])=>L.push(n+' | '+t.q+' un | receita '+T(t.r)+' | lucro '+T(t.l)));
 H('VENDAS');s.forEach(x=>L.push(fd(x.d)+' | '+(x.cust||'-')+' | '+x.items.map(i=>i.qty+'x '+i.name).join(', ')+' | '+x.pay+(x.paid?'':' (A RECEBER)')+' | '+T(x.total)+' | lucro '+T(x.total-x.cost)));
 H('GASTOS');c.forEach(x=>L.push(fd(x.d)+' | '+x.type+' | '+(x.desc||'-')+(x.km?' | '+x.km+' km':'')+' | '+T(x.value)));
 H('COMPRAS');b.forEach(x=>L.push(fd(x.d)+' | '+x.qty+'x '+x.name+' | '+T(x.grand||x.total)));
-H('FIADO PENDENTE (TODOS OS MESES)');D.sales.filter(x=>!x.paid).forEach(x=>L.push(fd(x.d)+' | '+(x.cust||'Sem nome')+' | '+T(x.total)));
+H('FIADO PENDENTE (TODOS OS MESES)');D.sales.filter(x=>!x.paid).forEach(x=>L.push(fd(x.d)+' | '+(x.cust||'Sem nome')+' | '+T(rem(x))));
 H('ESTOQUE ATUAL');D.products.forEach(p=>L.push(p.name+' | '+p.stock+' un | custo '+T(p.cost)+' | valor '+T(p.stock*p.cost)));
 return L.join('\n')}
-async function payS(id){const x=D.sales.find(y=>y.id==id);x.paid=true;await put('sales',x);await load();render();toast('Recebido')}
+function payForm(id){const x=D.sales.find(y=>y.id==id),r=rem(x);sheet(`<h3>Receber de ${esc(x.cust||'cliente')}</h3><p class="mu">Falta ${R(r)}</p><label>Valor recebido (R$)<input id="pv" type="number" inputmode="decimal" step="any" value="${r.toFixed(2)}"></label><div class="row"><button onclick="closeS()">Cancelar</button><button class="b1" onclick="payS(${id})">Confirmar</button></div>`)}
+async function payS(id){const x=D.sales.find(y=>y.id==id),v=gv('pv'),r=rem(x);if(v<=0)return toast('Informe o valor');x.pa=(x.pa||0)+Math.min(v,r);if(v>=r-0.005){x.paid=true;x.pa=x.total}await put('sales',x);await load();closeS();render();toast(x.paid?'Quitado':'Recebimento parcial registrado')}
 async function delS(id){const x=D.sales.find(y=>y.id==id);for(const i of x.items){const p=D.products.find(y=>y.id==i.pid);if(p){p.stock+=i.qty;await put('products',p)}}await del('sales',id);await load();render()}
 function bkText(){const o={};S.forEach(s=>o[s]=D[s]);o.cfg=[D.cfg];return JSON.stringify(o)}
 function exp(){const t=bkText();g('bk').value=t;g('bk').select();try{navigator.clipboard.writeText(t).then(()=>toast('Copiado ('+Math.round(t.length/1024)+' KB)'))}catch(e){}}
@@ -119,10 +127,10 @@ function qty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);drawCart()}
 function cartTotal(){return cart.reduce((t,l)=>t+l.qty*l.price,0)}
 function drawCart(){const c=g('cart');if(!c)return;if(!cart.length){c.innerHTML='<p class="mu">Toque nos produtos para montar a venda.</p>';return}
 c.innerHTML=cart.map((l,i)=>{const p=D.products.find(x=>x.id==l.pid);return `<div class="li"><div>${esc(p.name)}<br><input type="number" inputmode="decimal" step="any" value="${l.price}" style="width:90px;padding:5px" onchange="cart[${i}].price=N(this.value);drawCart()"></div><div class="q"><button onclick="qty(${i},-1)">−</button><input type="number" inputmode="decimal" step="any" value="${l.qty}" style="width:70px;padding:6px;margin:0;text-align:center" onchange="setQ(${i},this.value)"><button onclick="qty(${i},1)">+</button></div></div>`}).join('')+
-`<h3 style="margin-top:12px">Total ${R(cartTotal())}</h3><input id="cu" placeholder="Cliente (obrigatório no fiado)" style="margin:0 0 8px" value="${esc(cuv)}" oninput="cuv=this.value"><div class="row"><select id="pay">${['Dinheiro','Pix','Cartão','Fiado'].map(x=>`<option>${x}</option>`).join('')}</select><button class="b1" onclick="finish()">Finalizar venda</button></div>`}
-async function finish(){const items=cart.map(l=>{const p=D.products.find(x=>x.id==l.pid);return{pid:p.id,name:p.name,qty:l.qty,price:l.price,cost:p.cost}});const pay=g('pay').value;if(pay=='Fiado'&&!cuv.trim())return toast('Informe o cliente do fiado');
-await put('sales',{d:today(),ts:Date.now(),items,total:items.reduce((t,i)=>t+i.qty*i.price,0),cost:items.reduce((t,i)=>t+i.qty*i.cost,0),pay,cust:cuv.trim(),paid:pay!='Fiado'});
-for(const l of cart){const p=D.products.find(x=>x.id==l.pid);p.stock-=l.qty;await put('products',p)}cart=[];cuv='';await load();render();toast('Venda registrada')}
+`<div class="row" style="align-items:center;margin-top:10px"><h3 style="margin:0">Total <span id="tt">${R(tot())}</span></h3><input id="ds" placeholder="Desconto R$ ou %" value="${esc(dscs)}" oninput="dscs=this.value;g('tt').textContent=R(tot())"></div><div class="row" style="margin:8px 0"><select id="cu" onchange="cuv=this.value;drawCart()"><option value="">Cliente (obrigatório no fiado)</option>${D.clients.map(c=>`<option value="${c.id}" ${c.id==cuv?'selected':''}>${esc(c.name)}</option>`).join('')}</select>${cuv?`<button style="flex:0 0 44px" onclick="cForm(${cuv})">✎</button>`:''}<button style="flex:0 0 44px" onclick="cForm(0)">+</button></div><div class="row"><select id="pay" onchange="payv=this.value">${['Dinheiro','Pix','Cartão','Fiado'].map(x=>`<option ${x==payv?'selected':''}>${x}</option>`).join('')}</select><button class="b1" onclick="finish()">Finalizar venda</button></div>`}
+async function finish(){const sub=cartTotal(),f=sub>0?tot()/sub:1,items=cart.map(l=>{const p=D.products.find(x=>x.id==l.pid);return{pid:p.id,name:p.name,qty:l.qty,price:+(l.price*f).toFixed(4),cost:p.cost}});const pay=g('pay').value,cl=D.clients.find(c=>c.id==cuv);if(pay=='Fiado'&&!cl)return toast('Informe o cliente do fiado');
+await put('sales',{d:today(),ts:Date.now(),items,total:items.reduce((t,i)=>t+i.qty*i.price,0),cost:items.reduce((t,i)=>t+i.qty*i.cost,0),pay,cust:cl?cl.name:'',cid:cl?cl.id:0,disc:+(sub-tot()).toFixed(2),paid:pay!='Fiado',pa:0});
+for(const l of cart){const p=D.products.find(x=>x.id==l.pid);p.stock-=l.qty;await put('products',p)}cart=[];cuv='';dscs='';payv='Dinheiro';await load();render();toast('Venda registrada')}
 /* ---------- produtos ---------- */
 V.prod=()=>`<button class="b1" style="width:100%" onclick="pForm(0)">+ Novo produto</button><br><br><div class="card">${D.products.map(p=>`<div class="li" onclick="pForm(${p.id})"><div>${esc(p.name)}<br><small class="mu">${esc(p.cat)} · custo ${R(p.cost)} · preço ${R(p.price)}</small></div><div style="text-align:right"><b class="${mg(p.cost,p.price)>=0?'pos':'neg'}">${mg(p.cost,p.price).toFixed(0)}%</b><br><small class="${p.stock<=p.min?'neg':'mu'}">${p.stock} un.</small></div></div>`).join('')||'<p class="mu">Nenhum produto ainda. Comece criando um.</p>'}</div>`;
 function pForm(id,pre){const p={name:'',cat:'Revenda',cost:'',price:'',stock:0,min:3,...(D.products.find(x=>x.id==id)||{}),...(pre||{})};
