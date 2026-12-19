@@ -16,7 +16,7 @@ main{max-width:640px;margin:0 auto;padding:14px}
 h1{font:800 22px/1.1 Georgia,"Times New Roman",serif;margin:4px 0 12px}
 h3{margin:0 0 10px;font:700 17px Georgia,serif}
 .card{background:var(--card);border:1px solid var(--br);border-radius:10px;padding:12px;margin-bottom:12px}
-.row{display:flex;gap:8px;align-items:flex-end}.row>*{flex:1;min-width:0}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
 label{display:block;font-size:13px;color:var(--mu);margin-bottom:8px}
 input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--br);border-radius:8px;padding:10px;margin-top:3px}
 button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:11px 14px;cursor:pointer;background:var(--br);color:var(--tx)}
@@ -60,8 +60,8 @@ const del=(s,id)=>mem?(mem[s]=mem[s].filter(x=>x.id!=id),Promise.resolve()):tx(s
 async function load(){for(const s of S)D[s]=await all(s);D.cfg=D.cfg[0]||{id:1,kmL:10,fuel:6.2,wear:0.2}}
 /* ---------- navegação ---------- */
 const TABS=[['home','📊','Painel'],['sell','🛒','Vender'],['prod','📦','Produtos'],['buy','🧾','Compras'],['cost','🚗','Gastos'],['calc','🧮','Calcular']];
-function go(t){tab=t;render()}
-function render(){$('#nv').innerHTML=TABS.map(([k,i,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('');$('#v').innerHTML=V[tab]();if(tab=='sell')drawCart();if(tab=='calc'){c1();c2()}}
+function go(t){tab=t;pl=xl=40;render()}
+function render(){$('#nv').innerHTML=TABS.map(([k,i,n])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')"><span>${i}</span>${n}</button>`).join('');$('#v').innerHTML=V[tab]();if(tab=='sell'){drawCart();watch(()=>{pl+=40;drawG()})}if(tab=='prod')watch(()=>{xl+=40;drawP()});if(tab=='calc'){c1();c2()}}
 const mg=(c,p)=>p>0?(p-c)/p*100:0;
 /* ---------- painel ---------- */
 const inR=d=>{if(per=='all')return true;return d>=new Date(off()-(per=='0'?0:+per-1)*864e5).toISOString().slice(0,10)};
@@ -119,8 +119,12 @@ function impFile(i){const f=i.files[0];if(f)f.text().then(t=>ask('Importar “'+
 function imp(){const t=g('bk').value;if(!t.trim())return toast('Cole o texto do backup primeiro');ask('Importar substitui todos os dados atuais. Continuar?',()=>impText(t))}
 async function impText(t){try{const o=JSON.parse(t);for(const s of S){if(s!='cfg')for(const x of D[s])await del(s,x.id);for(const x of o[s]||[])await put(s,x)}await load();render();toast('Backup restaurado')}catch(e){toast('Backup inválido')}}
 /* ---------- vender ---------- */
-let sq='';const pgrid=()=>{const q=sq.trim().toLowerCase();return D.products.filter(p=>(p.name+' '+p.cat).toLowerCase().includes(q)).map(p=>`<button class="pb" onclick="add(${p.id})">${esc(p.name)}<small>${R(p.price)} · estoque <span class="${p.stock<=p.min?'neg':''}">${p.stock}</span></small></button>`).join('')||'<p class="mu">Nenhum produto encontrado. Cadastre na aba Produtos.</p>'};
-V.sell=()=>`<div class="row"><label>Buscar<input id="sq" type="search" placeholder="Nome ou categoria" value="${esc(sq)}" oninput="sq=this.value;g('pg').innerHTML=pgrid()"></label><label style="flex:0 0 96px">Qtd ao tocar<input id="aq" type="number" inputmode="decimal" step="any" value="1"></label></div><div class="grid" id="pg">${pgrid()}</div><br><div class="card" id="cart"></div>`;
+let sq='',pl=40,xl=40,io=null;const SN='<div id="sn" class="mu" style="grid-column:1/-1;text-align:center;padding:10px">⋯</div>',byName=(a,b)=>a.name.localeCompare(b.name,'pt-BR');
+function watch(f){if(io)io.disconnect();const s=g('sn');if(!s||!window.IntersectionObserver)return;io=new IntersectionObserver(e=>{if(e[0].isIntersecting)f()},{rootMargin:'300px'});io.observe(s)}
+function drawG(){g('pg').innerHTML=pgrid();watch(()=>{pl+=40;drawG()})}
+function drawP(){g('pl').innerHTML=plist();watch(()=>{xl+=40;drawP()})}
+const pgrid=()=>{const q=sq.trim().toLowerCase(),l=D.products.filter(p=>(p.name+' '+p.cat).toLowerCase().includes(q)).sort(byName);return l.slice(0,pl).map(p=>`<button class="pb" onclick="add(${p.id})">${esc(p.name)}<small>${R(p.price)} · estoque <span class="${p.stock<=p.min?'neg':''}">${p.stock}</span></small></button>`).join('')+(l.length>pl?SN:'')||'<p class="mu">Nenhum produto encontrado. Cadastre na aba Produtos.</p>'};
+V.sell=()=>`<div class="row"><label>Buscar<input id="sq" type="search" placeholder="Nome ou categoria" value="${esc(sq)}" oninput="sq=this.value;pl=40;drawG()"></label><label style="flex:0 0 96px">Qtd ao tocar<input id="aq" type="number" inputmode="decimal" step="any" value="1"></label></div><div class="grid" id="pg">${pgrid()}</div><br><div class="card" id="cart"></div>`;
 function add(id){const q=N(g('aq')&&g('aq').value)||1,l=cart.find(x=>x.pid==id);l?l.qty+=q:cart.push({pid:id,qty:q,price:D.products.find(p=>p.id==id).price});if(g('aq'))g('aq').value=1;drawCart()}
 function setQ(i,v){v=N(v);v<=0?cart.splice(i,1):cart[i].qty=v;drawCart()}
 function qty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);drawCart()}
@@ -132,7 +136,8 @@ async function finish(){const sub=cartTotal(),f=sub>0?tot()/sub:1,items=cart.map
 await put('sales',{d:today(),ts:Date.now(),items,total:items.reduce((t,i)=>t+i.qty*i.price,0),cost:items.reduce((t,i)=>t+i.qty*i.cost,0),pay,cust:cl?cl.name:'',cid:cl?cl.id:0,disc:+(sub-tot()).toFixed(2),paid:pay!='Fiado',pa:0});
 for(const l of cart){const p=D.products.find(x=>x.id==l.pid);p.stock-=l.qty;await put('products',p)}cart=[];cuv='';dscs='';payv='Dinheiro';await load();render();toast('Venda registrada')}
 /* ---------- produtos ---------- */
-V.prod=()=>`<button class="b1" style="width:100%" onclick="pForm(0)">+ Novo produto</button><br><br><div class="card">${D.products.map(p=>`<div class="li" onclick="pForm(${p.id})"><div>${esc(p.name)}<br><small class="mu">${esc(p.cat)} · custo ${R(p.cost)} · preço ${R(p.price)}</small></div><div style="text-align:right"><b class="${mg(p.cost,p.price)>=0?'pos':'neg'}">${mg(p.cost,p.price).toFixed(0)}%</b><br><small class="${p.stock<=p.min?'neg':'mu'}">${p.stock} un.</small></div></div>`).join('')||'<p class="mu">Nenhum produto ainda. Comece criando um.</p>'}</div>`;
+let xq='';const plist=()=>{const q=xq.trim().toLowerCase(),l=D.products.filter(p=>(p.name+' '+p.cat).toLowerCase().includes(q)).sort(byName);return l.slice(0,xl).map(p=>`<div class="li" onclick="pForm(${p.id})"><div>${esc(p.name)}<br><small class="mu">${esc(p.cat)} · custo ${R(p.cost)} · preço ${R(p.price)}</small></div><div style="text-align:right"><b class="${mg(p.cost,p.price)>=0?'pos':'neg'}">${mg(p.cost,p.price).toFixed(0)}%</b><br><small class="${p.stock<=p.min?'neg':'mu'}">${p.stock} un.</small></div></div>`).join('')+(l.length>xl?SN:'')||'<p class="mu">Nenhum produto encontrado.</p>'};
+V.prod=()=>`<div class="row"><label>Buscar<input id="xq" type="search" placeholder="Nome ou categoria" value="${esc(xq)}" oninput="xq=this.value;xl=40;drawP()"></label><button class="b1" style="flex:0 0 auto" onclick="pForm(0)">+ Novo</button></div><div class="card" id="pl">${plist()}</div>`;
 function pForm(id,pre){const p={name:'',cat:'Revenda',cost:'',price:'',stock:0,min:3,...(D.products.find(x=>x.id==id)||{}),...(pre||{})};
 sheet(`<h3>${id?'Editar':'Novo'} produto</h3><label>Nome<input id="pn" value="${esc(p.name)}"></label>
 <label>Categoria<input id="pc" list="cl" value="${esc(p.cat)}"><datalist id="cl"><option>Revenda<option>Impressão 3D<option>Ovos<option>Picolés<option>Outros</datalist></label>
@@ -143,13 +148,15 @@ function pm(){const c=gv('pk'),p=gv('pp');g('pmg').innerHTML=p?`Lucro por unidad
 async function saveP(id){const n=g('pn').value.trim();if(!n)return toast('Informe o nome');const o={...(D.products.find(x=>x.id==id)||{}),name:n,cat:g('pc').value.trim()||'Outros',cost:gv('pk'),price:gv('pp'),stock:gv('ps'),min:gv('pmn')};await put('products',o);await load();closeS();render();toast('Salvo')}
 async function delP(id){await del('products',id);await load();closeS();render()}
 /* ---------- compras ---------- */
-V.buy=()=>`<div class="card"><h3>Registrar compra</h3><label>Produto<select id="bp">${D.products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
+V.buy=()=>`<div class="card"><h3>Registrar compra</h3><label>Produto<input id="bp" list="bl" placeholder="Digite para buscar" autocomplete="off" oninput="bpick()"><datalist id="bl">${D.products.slice().sort(byName).map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist></label><p id="bpi" class="mu"></p>
 <div class="row"><label>Quantidade<input id="bq" type="number" inputmode="decimal" step="any" oninput="bu()"></label><label>Total pago (R$)<input id="bt" type="number" inputmode="decimal" step="any" oninput="bu()"></label></div><div class="row"><label>Km rodados (opcional)<input id="bkm" type="number" inputmode="decimal" step="any" oninput="bu()"></label><label>Uber/frete (R$)<input id="bx" type="number" inputmode="decimal" step="any" oninput="bu()"></label></div><p id="bun" class="mu"></p>
 <button class="b1" style="width:100%" onclick="addBuy()">Entrar no estoque</button></div>
 <div class="card"><h3>Últimas compras</h3>${D.buys.slice().reverse().slice(0,20).map(b=>`<div class="li"><div>${b.qty}× ${esc(b.name)}<br><small class="mu">${fd(b.d)} · ${R(b.grand||b.total)} (${R((b.grand||b.total)/b.qty)} cada)${b.grand&&b.grand!=b.total?' · inclui '+R(b.grand-b.total)+' de km/frete':''}</small></div><button class="sm bd" onclick="ask('Apagar compra? O estoque é reduzido.',()=>delB(${b.id}))">✕</button></div>`).join('')||'<p class="mu">Sem compras.</p>'}</div>`;
+const findP=()=>{const v=g('bp').value.trim().toLowerCase();return D.products.find(p=>p.name.toLowerCase()==v)};
+function bpick(){const p=findP();g('bpi').textContent=p?'Estoque '+p.stock+' · custo atual '+R(p.cost):(g('bp').value?'Produto não cadastrado':'')}
 function bcalc(){const t=gv('bt'),k=gv('bkm')*(D.cfg.fuel/D.cfg.kmL+D.cfg.wear),x=gv('bx');return{q:gv('bq'),t,k,x,gr:t+k+x}}
 function bu(){const b=bcalc();g('bun').innerHTML=b.q&&b.t?`Total com deslocamento: <b>${R(b.gr)}</b>${b.k||b.x?` (compra ${R(b.t)} + km ${R(b.k)} + frete ${R(b.x)})`:''}<br>Custo unitário: <b>${R(b.gr/b.q)}</b>`:''}
-async function addBuy(){const p=D.products.find(x=>x.id==g('bp').value),q=gv('bq'),t=gv('bt'),b=bcalc();if(!p||q<=0||t<=0)return toast('Preencha quantidade e valor');
+async function addBuy(){const p=findP(),q=gv('bq'),t=gv('bt'),b=bcalc();if(!p||q<=0||t<=0)return toast('Escolha um produto cadastrado, quantidade e valor');
 const u=b.gr/q,s=Math.max(0,p.stock);p.cost=s+q?(s*p.cost+q*u)/(s+q):u;p.stock+=q;await put('products',p);await put('buys',{d:today(),pid:p.id,name:p.name,qty:q,total:t,km:gv('bkm'),kmCost:b.k,extra:b.x,grand:b.gr});await load();render();toast('Estoque atualizado (custo médio)')}
 async function delB(id){const b=D.buys.find(x=>x.id==id),p=D.products.find(x=>x.id==b.pid);if(p){p.stock-=b.qty;await put('products',p)}await del('buys',id);await load();render()}
 /* ---------- gastos / deslocamento ---------- */
